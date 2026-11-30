@@ -1,0 +1,662 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* stand-ins for the Domino environment normally set by domino.sas */
+5          %let __prog_name = t_ae_rel;
+6          libname adam "%sysfunc(pathname(work))";
+NOTE: Library ADAM assigned path=/tmp/work/r_7d4ce5a1e00c46dbb48898bdd248a933/work/6da04243-85c5-4989-b0d0-543b2509baa8.
+7          libname metadata "%sysfunc(pathname(work))";
+NOTE: Library METADATA assigned path=/tmp/work/r_7d4ce5a1e00c46dbb48898bdd248a933/work/6da04243-85c5-4989-b0d0-543b2509baa8.
+8          libname tfl "%sysfunc(pathname(work))";
+NOTE: Library TFL assigned path=/tmp/work/r_7d4ce5a1e00c46dbb48898bdd248a933/work/6da04243-85c5-4989-b0d0-543b2509baa8.
+9
+10         /* mock ADAE and ADSL with the columns t_ae_rel.sas reads */
+11         data adam.adae;
+12           length usubjid $8 actarm $30 aesoc aedecod $60 aerel $12;
+13           infile datalines dsd dlm=',';
+14           input usubjid $ actarm : $30. aesoc : $60. aedecod : $60. aerel $;
+15         datalines;
+52         ;
+53         run;
+NOTE: DATA ADAM.ADAE
+
+NOTE: Processing inline DATALINES (36 lines)
+
+NOTE: The data set ADAM.ADAE has 36 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+54
+55         data adam.adsl;
+56           length usubjid $8 actarm $30;
+57           infile datalines dsd dlm=',';
+58           input usubjid $ actarm : $30.;
+59         datalines;
+90         ;
+91         run;
+NOTE: DATA ADAM.ADSL
+
+NOTE: Processing inline DATALINES (30 lines)
+
+NOTE: The data set ADAM.ADSL has 30 observations and 2 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+92
+93
+94         /* mock metadata row for the display */
+95         data metadata.t_ae_rel;
+96           length DisplayName DisplayTitle Title1 Footer1 Footer2 Footer3 Footer4 Footer5 $80;
+97           DisplayName="Table 14.3.2"; DisplayTitle="Adverse Events by Relationship";
+98           Title1="Safety Population"; Footer1="n = subjects, e = events"; Footer2="Percent uses arm N.";
+99           Footer3="Related = possible, probable, definite."; Footer4="Source: ADAE"; Footer5="Source: ADSL";
+100        run;
+NOTE: DATA METADATA.T_AE_REL
+
+
+NOTE: The data set METADATA.T_AE_REL has 1 observations and 8 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+101
+102        /* tfl_metadata macro, from share/macros/tfl_metadata.sas */
+103        %macro tfl_metadata();
+104        	data metadata;
+105        		set metadata.&__prog_name.;
+106        	run;
+107
+108        	** create macro variables for all variable names;
+109        	data _null_;
+110        		set metadata;
+111
+112        		* numeric variables;
+113        		array xxx{*} _numeric_;
+114        		do i =1 to dim(xxx);
+115        			call symput(vname(xxx[i]),xxx[i]);
+116        		end;
+117
+118        		* character variables;
+119        		array yyy{*} $ _character_;
+120        		do i =1 to dim(yyy);
+121        			call symput(vname(yyy[i]),yyy[i]);
+122        		end;
+123        	run;
+124        %mend;
+125
+126        /*****************************************************************************\
+127        *  ____                  _
+128        * |  _ \  ___  _ __ ___ (_)_ __   ___
+129        * | | | |/ _ \| '_ ` _ \| | '_ \ / _ \
+130        * | |_| | (_) | | | | | | | | | | (_) |
+131        * |____/ \___/|_| |_| |_|_|_| |_|\___/
+132        * ____________________________________________________________________________
+133        * Sponsor              : Domino
+134        * Study                : CDISC01
+135        * Program              : t_ae_rel.sas
+136        * Purpose              : Create the Treatment Emergent Adverse Events Table
+137        * ____________________________________________________________________________
+138        * DESCRIPTION
+139        *
+140        * Input files: ADaM.ADSL
+141        *			   ADaM.ADAE
+142        *
+143        * Output files: t_ae_rel.pdf
+144        *				t_ae_rel.sas7bdat
+145        *
+146        * Macros:       tfl_metadata.sas
+147        *
+148        * Assumptions:
+149        *
+150        * ____________________________________________________________________________
+151        * PROGRAM HISTORY
+152        *  24MAY2022  | Jake Tombeur   | Original version
+153        *  10MAY2023  | Megan Harries  | Updates for CDISC01 ADaMs
+154        * ----------------------------------------------------------------------------
+155        \*****************************************************************************/
+156
+157        *********;
+158        ** Setup environment including libraries for this reporting effort;
+159        ** (environment set up by autoexec.sas in place of domino.sas);
+160        *********;
+161
+162        ods path(prepend) work.templat(update);
+163
+164        *Set the template for the output;
+165        proc template;
+166          define style newstyle;
+167
+168          class Table  /
+169        			 Rules = Groups
+170                     Frame = void;
+171
+172          style header
+173               / just              = c
+174                 fontweight        = medium;
+175
+176          replace Body from Document /
+177            bottommargin = 1.54cm
+178            topmargin = 2.54cm
+179            rightmargin = 2.54cm
+180            leftmargin = 2.54cm;
+181
+182          replace fonts /
+183                   'TitleFont2' = ("Courier New",9pt)
+184                   'TitleFont' = ("Courier New",9pt/*,Bold*/)     /* titles */
+185                   'StrongFont' = ("Courier New",9pt/*,Bold*/)
+186                   'EmphasisFont' = ("Courier New",9pt,Italic)
+187                   'FixedEmphasisFont' = ("Courier New, Courier",9pt,Italic)
+188                   'FixedStrongFont' = ("Courier New, Courier",9pt/*,Bold*/)
+189                   'FixedHeadingFont' = ("Courier New, Courier",9pt/*,Bold*/)
+190                   'BatchFixedFont' = ("SAS Monospace, Courier New, Courier",9pt)
+191                   'FixedFont' = ("Courier New, Courier",9pt)
+192                   'headingEmphasisFont' = ("Courier New",9pt,Bold Italic)
+193                   'headingFont' = ("Courier New",9pt/*,Bold*/)   /* header block */
+194                   'docFont' = ("Courier New",9pt);           /* table cells */
+195
+196           replace color_list
+197                 "Colors used in the default style" /
+198                 'link' = blue
+199                 'bgH' = white     /* header background */
+200                 'fg' = black
+201                 'bg' = _undef_;
+202        end;
+203        run ;
+NOTE: STYLE 'newstyle' has been saved to: SASUSER.TEMPLAT
+204
+205        options orientation = landscape nonumber nodate nobyline;
+NOTE: Option ORIENTATION changed to LANDSCAPE.
+206
+207        proc format;
+208           picture pctmf (round default = 8)                               /* Picture format for percentages */
+209                       .     = ' '        (noedit)
+210                low-0.001    = ' '        (noedit)
+211                0.001-<0.1   = ' (<0.1%)' (noedit)
+212                      0.1-<1 = '  (9.9%)' (prefix='  (')
+213                 1-<99.90001 = ' (00.0%)' (prefix=' (')
+214               99.90001-<100 = '(>99.9%)' (noedit)
+215                         100 = '(100%)  ' (noedit)
+216           ;
+217        run;
+NOTE: PROC FORMAT library=WORK
+
+NOTE: PICTURE pctmf defined (7 ranges)
+218
+219        data teae (rename = (actarm = trta));
+220            length relcat $20;
+221            set adam.adae;
+222
+223        	if aerel in ('POSSIBLE' 'PROBABLE' 'DEFINITE') then relcat = 'Related';
+224            else relcat = 'Not Related';
+225
+226        	if actarm = "Placebo" then trtan = 1;
+227        	else if actarm = "Xanomeline Low Dose" then trtan = 2;
+228        	else if actarm = "Xanomeline High Dose" then trtan = 3;
+229        run;
+NOTE: DATA WORK.TEAE
+
+
+NOTE: There were 36 observations read from the data set ADAM.ADAE.
+NOTE: The data set WORK.TEAE has 36 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+230
+231        ** exclude non-treated subjects;
+232        data adsl1 (rename = (actarm = trta) where = (trtan ^= .));
+233            set adam.adsl;
+234
+235        	if actarm = "Placebo" then trtan = 1;
+236        	else if actarm = "Xanomeline Low Dose" then trtan = 2;
+237        	else if actarm = "Xanomeline High Dose" then trtan = 3;
+238        run;
+NOTE: DATA WORK.ADSL1
+
+
+NOTE: There were 30 observations read from the data set ADAM.ADSL.
+NOTE: The data set WORK.ADSL1 has 30 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+239
+240        %let indat     = teae;
+241        %let trtvarn   = trtan;
+242        %let inadsl    = adsl1;
+243        %let socvar    = aesoc;
+244        %let ptvar     = aedecod;
+245        %let totval    = 99;
+246        %let trtnord   = 99;
+247        %let pctfmt    = pctmf.;
+248        %let byvar     = relcat;
+249
+250        /* Macro for creating #patients/#events counts */
+251        %macro ne_freq (indat =,outdat =, byvars =, anyvars = );
+252
+253            %let byvars2  = %sysfunc(tranwrd(%quote(&byvars.) ,%str( ),%str( , )));
+254            %if &byvars ^= %then %let sep = %str( , );
+255            %else %let sep = ;
+256
+257            proc sql;
+258                create table &outdat. as
+259                select count(distinct USUBJID) as stat_n,
+260                       count(USUBJID) as stat_e
+261                       &sep. &byvars2.
+262                       %if &anyvars ^= %then %do i = 1 %to %sysfunc(countw(&anyvars));
+263                        , 'ANY' as %scan(&anyvars, &i)
+264                       %end;
+265                from &indat.
+266                %if &byvars. ^= %then group by &byvars2.;
+267                ;
+268            quit;
+269
+270        %mend;
+271
+272        /* All aes (with total column if required) */
+273        data aes;
+274            set &indat
+275                &indat (in = intot);
+276            if intot then &trtvarn = &totval;
+277        run;
+NOTE: DATA WORK.AES
+
+
+NOTE: There were 36 observations read from the data set WORK.TEAE.
+NOTE: There were 36 observations read from the data set WORK.TEAE.
+NOTE: The data set WORK.AES has 72 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+278
+279        /* Adsl with total column if required */
+280        data adslmod;
+281            set &inadsl
+282                &inadsl (in = intot );
+283            if intot then &trtvarn = &totval;
+284        run;
+NOTE: DATA WORK.ADSLMOD
+
+
+NOTE: There were 30 observations read from the data set WORK.ADSL1.
+NOTE: There were 30 observations read from the data set WORK.ADSL1.
+NOTE: The data set WORK.ADSLMOD has 60 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+285
+286        /* Counts including totals (by Severity) */
+287        %ne_freq(indat = aes, outdat = out1, byvars = &byvar &trtvarn,                anyvars = &socvar &ptvar);
+NOTE: PROC SQL 
+
+NOTE: Table WORK.OUT1 created.
+NOTE: PROC SQL statement used.
+288        %ne_freq(indat = aes, outdat = out2, byvars = &byvar &trtvarn &socvar,        anyvars = &ptvar);
+NOTE: PROC SQL 
+
+NOTE: Table WORK.OUT2 created.
+NOTE: PROC SQL statement used.
+289        %ne_freq(indat = aes, outdat = out3, byvars = &byvar &trtvarn &socvar &ptvar, anyvars =);
+NOTE: PROC SQL 
+
+NOTE: Table WORK.OUT3 created.
+NOTE: PROC SQL statement used.
+290
+291        /* Counts including totals (Any Severity) */
+292        %ne_freq(indat = aes, outdat = out4, byvars = &trtvarn,                       anyvars = &byvar &socvar &ptvar);
+NOTE: PROC SQL 
+
+NOTE: Table WORK.OUT4 created.
+NOTE: PROC SQL statement used.
+293        %ne_freq(indat = aes, outdat = out5, byvars = &trtvarn &socvar,               anyvars = &byvar &ptvar);
+NOTE: PROC SQL 
+
+NOTE: Table WORK.OUT5 created.
+NOTE: PROC SQL statement used.
+294        %ne_freq(indat = aes, outdat = out6, byvars = &trtvarn &socvar &ptvar,        anyvars = &byvar);
+NOTE: PROC SQL 
+
+NOTE: Table WORK.OUT6 created.
+NOTE: PROC SQL statement used.
+295
+296        /* N counts for denominators */
+297        %ne_freq(indat = adslmod, outdat = Ncounts, byvars = &trtvarn, anyvars =);
+NOTE: PROC SQL 
+
+NOTE: Table WORK.NCOUNTS created.
+NOTE: PROC SQL statement used.
+298
+299        data Ncounts;
+300            set Ncounts (drop = stat_e rename = (stat_n = bigN));
+301            call symputx(cats('N_',&trtvarn), bigN, 'g');
+302        run;
+NOTE: DATA WORK.NCOUNTS
+
+
+NOTE: There were 4 observations read from the data set WORK.NCOUNTS.
+NOTE: The data set WORK.NCOUNTS has 4 observations and 2 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+303
+304        /* Set all ae counts together */
+305        data allcounts;
+306            length &socvar &ptvar $ 200;
+307            set out1-out6;
+308        run;
+NOTE: DATA WORK.ALLCOUNTS
+
+
+NOTE: There were 8 observations read from the data set WORK.OUT1.
+NOTE: There were 23 observations read from the data set WORK.OUT2.
+NOTE: There were 36 observations read from the data set WORK.OUT3.
+NOTE: There were 4 observations read from the data set WORK.OUT4.
+NOTE: There were 12 observations read from the data set WORK.OUT5.
+NOTE: There were 24 observations read from the data set WORK.OUT6.
+NOTE: The data set WORK.ALLCOUNTS has 107 observations and 6 variables.
+NOTE: DATA elapsed:
+  wall  0.01 seconds
+  cpu   0.01 seconds
+309
+310        /* Template dataset */
+311        proc sql;
+312            create table template as
+313            select *, 0 as stat_e, 0 as stat_n
+314            from (select distinct &socvar, &ptvar from &indat
+315                  union
+316                  select distinct &socvar, 'ANY' as &ptvar from &indat
+317                  union
+318                  select distinct 'ANY' as &ptvar, 'ANY' as &socvar from &indat),
+319                 (select distinct &byvar from &indat
+320                  union
+321                  select distinct 'ANY' as &byvar from &indat),
+322                 Ncounts
+323            order by &trtvarn, &socvar, &ptvar, &byvar;
+324            ;
+325        quit;
+NOTE: PROC SQL 
+
+NOTE: Table WORK.TEMPLATE created.
+NOTE: PROC SQL statement used.
+326
+327        /* Merge on observed counts to template */
+328        proc sort data = allcounts out = allcounts_s;
+329            by &trtvarn &socvar &ptvar &byvar;
+330        run;
+NOTE: PROC SORT data=WORK.ALLCOUNTS
+
+NOTE: There were 100 observations read from the data set WORK.ALLCOUNTS.
+NOTE: The data set WORK.ALLCOUNTS_S has 100 observations and 6 variables.
+NOTE: PROC SORT statement used.
+331        data counts_w0;
+332            length &socvar &ptvar $ 200 statc_n statc_e statc_p $ 30;
+333            merge template allcounts_s;
+334            by &trtvarn &socvar &ptvar &byvar;
+335            /* Create character versions of counts */
+336            statc_n = strip(put(stat_n,5.));
+337            statc_e = strip(put(stat_e,5.));
+338            statc_p = put(stat_n/bigN * 100, &pctfmt);
+339        run;
+NOTE: DATA WORK.COUNTS_W0
+
+NOTE: Missing values were generated as a result of performing an operation on missing values.
+      Each place is given by: (Number of times) at (Line):(Column).
+
+NOTE: There were 100 observations read from the data set WORK.TEMPLATE.
+NOTE: There were 100 observations read from the data set WORK.ALLCOUNTS_S.
+NOTE: The data set WORK.COUNTS_W0 has 124 observations and 10 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+340
+341        /* Concatenate n and percent*/
+342        data counts_cat (keep = &socvar &ptvar &trtvarn &byvar npp statc_e);
+343            length npp $ 50;
+344            set counts_w0;
+345            npp = cat(strip(statc_n), ' ', strip(statc_p));
+346        run;
+NOTE: DATA WORK.COUNTS_CAT
+
+
+NOTE: There were 100 observations read from the data set WORK.COUNTS_W0.
+NOTE: The data set WORK.COUNTS_CAT has 100 observations and 6 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+347
+348        /* Create SOC and PT order variables based on # patients / frequency of event */
+349        proc rank data = counts_w0  (where = (&trtvarn = &trtnord & &ptvar = 'ANY' & &socvar ^= 'ANY' & &byvar = 'ANY')) out = socranks (keep = &socvar SOCord_NP SOCord_EV) ties = low descending;
+350            var stat_n stat_e;
+351            ranks SOCord_NP SOCord_EV;
+352        run;
+NOTE: PROC RANK data=WORK.COUNTS_W0 out=WORK.SOCRANKS descending
+
+
+NOTE: There were 3 observations read from the data set WORK.COUNTS_W0.
+      WHERE (trtan=99) and (aedecod='ANY') and (aesoc not = 'ANY') and (relcat='ANY');
+NOTE: The data set WORK.SOCRANKS has 3 observations and 3 variables.
+NOTE: PROC RANK elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+353
+354        proc sort data = counts_w0 out = counts_w0s;
+355        	by &socvar;
+356        run;
+NOTE: PROC SORT data=WORK.COUNTS_W0
+
+NOTE: There were 100 observations read from the data set WORK.COUNTS_W0.
+NOTE: The data set WORK.COUNTS_W0S has 100 observations and 10 variables.
+NOTE: PROC SORT statement used.
+357
+358        proc rank data = counts_w0s (where = (&trtvarn = &trtnord & &ptvar ^= 'ANY' & &socvar ^= 'ANY' & &byvar = 'ANY')) out = ptranks (keep = &socvar &ptvar PTord_NP PTord_EV) ties = low descending;
+359            by &socvar;
+360            var stat_n stat_e;
+361            ranks PTord_NP PTord_EV;
+362        run;
+NOTE: PROC RANK data=WORK.COUNTS_W0S out=WORK.PTRANKS descending
+
+
+NOTE: There were 0 observations read from the data set WORK.COUNTS_W0S.
+      WHERE (trtan=99) and (aedecod not = 'ANY') and (aesoc not = 'ANY') and (relcat='ANY');
+NOTE: The data set WORK.PTRANKS has 0 observations and 4 variables.
+NOTE: PROC RANK elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: No observations were selected from data set WORK.COUNTS_W0S.
+363
+364        proc format;
+365            invalue relord 'ANY'         = 1
+366                           'Related'     = 2
+367                           'Not Related' = 3
+368                           ;
+369        run;
+NOTE: PROC FORMAT library=WORK
+
+NOTE: INFORMAT relord defined (3 mappings)
+370
+371        proc sql;
+372            create table counts_word as
+373            select a.*,
+374                   case when a.&socvar = 'ANY' then 1 else b.SOCord_NP + 1 end as SOCord_NP,
+375                   case when a.&socvar = 'ANY' then 1 else b.SOCord_EV + 1 end as SOCord_EV,
+376                   case when a.&ptvar  = 'ANY' then 1 else c.PTord_NP  + 1 end as PTord_NP,
+377                   case when a.&ptvar  = 'ANY' then 1 else c.PTord_EV  + 1 end as PTord_EV,
+378                   input(&byvar,relord.) as relord
+379            from counts_cat a left join socranks b
+380                                  on  a.&socvar = b.&socvar
+381                              left join ptranks c
+382                                  on  a.&socvar = c.&socvar
+383                                  and a.&ptvar  = c.&ptvar
+384            order by SOCord_NP, &socvar, PTord_NP, &ptvar, relord, &byvar, &trtvarn
+385            ;
+386        quit;
+NOTE: PROC SQL 
+
+NOTE: Table WORK.COUNTS_WORD created.
+NOTE: PROC SQL statement used.
+387
+388        /* Transpose into long format */
+389        proc transpose data = counts_word out = counts_T (rename = (_NAME_ = statty COL1 = statval));
+390            by SOCord_NP &socvar PTord_NP &ptvar relord &byvar &trtvarn ;
+391            var npp statc_e;
+392        run;
+NOTE: PROC TRANSPOSE data=WORK.COUNTS_WORD
+
+NOTE: The data set WORK.COUNTS_T has 200 observations and 9 variables.
+393
+394        data counts_T;
+395        	set counts_T;
+396        	where &trtvarn ^= .;
+397        run;
+NOTE: DATA WORK.COUNTS_T
+
+
+NOTE: There were 100 observations read from the data set WORK.COUNTS_T.
+      WHERE trtan not = .;
+NOTE: The data set WORK.COUNTS_T has 100 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+398
+399        /* Transpose to trts are cols */
+400        proc transpose delim = _ prefix = trt_ data = counts_T out = counts_TT (drop = _NAME_);
+401            id &trtvarn statty;
+402            by SOCord_NP &socvar PTord_NP  &ptvar relord &byvar;
+403            var statval;
+404        run;
+NOTE: PROC TRANSPOSE data=WORK.COUNTS_T
+
+NOTE: The data set WORK.COUNTS_TT has 17 observations and 14 variables.
+405
+406        data extrow (keep = aesoc aedecod soc_pt_disp &byvar trt_99_npp);
+407            length soc_pt_disp $ 132;
+408            set counts_TT;
+409            by SOCord_NP aesoc;
+410
+411            if first.aesoc & aesoc ^= 'ANY' then do;
+412                soc_pt_disp = aesoc;
+413                output;
+414            end;
+415            if aesoc = 'ANY' then do;
+416                soc_pt_disp = 'Subjects with at least one TEAE';
+417                output;
+418            end;
+419            if aedecod = 'ANY' then aedecod = 'Any event';
+420            soc_pt_disp = aedecod;
+421            if aesoc ^= 'ANY' then output;
+422        run;
+NOTE: DATA WORK.EXTROW
+
+
+NOTE: There were 17 observations read from the data set WORK.COUNTS_TT.
+NOTE: The data set WORK.EXTROW has 19 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+423
+424        data final (drop = i);
+425            set extrow;
+426            array trtcounts $ trt_:;
+427            if aesoc = soc_pt_disp then do i = 1 to dim(trtcounts);
+428                trtcounts[i] = '';
+429                &byvar = '  ';
+430            end;
+431            if aedecod = soc_pt_disp then indent = 'Y';
+432            else indent = 'N';
+433
+434            if &byvar = 'ANY' then &byvar = 'Total';
+435            &byvar = propcase(&byvar);
+436
+437        	soc_pt_disp = propcase(soc_pt_disp);
+438        	aesoc = propcase(aesoc);
+439        	aedecod = propcase(aedecod);
+440
+441        	soc_pt_disp = tranwrd(soc_pt_disp, "Teae", "TEAE");
+442        run;
+NOTE: DATA WORK.FINAL
+
+
+NOTE: There were 19 observations read from the data set WORK.EXTROW.
+NOTE: The data set WORK.FINAL has 19 observations and 6 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+443
+444        *include metadata;
+445        %tfl_metadata;
+NOTE: DATA WORK.METADATA
+
+
+NOTE: There were 1 observations read from the data set METADATA.T_AE_REL.
+NOTE: The data set WORK.METADATA has 1 observations and 8 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA _null_
+
+
+NOTE: There were 1 observations read from the data set WORK.METADATA.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+446
+447        ** create the table output;
+448
+449        ods pdf file = "t_ae_rel.pdf"
+450        		style = newstyle;
+451
+452        ods noproctitle;
+453        ods escapechar = "^";
+454
+455        ** add titles to output;
+456        title1 justify = left "Domino" justify = right "Page ^{thispage} of ^{lastpage}";
+457        title2 "&DisplayName.";
+458        title3 "&DisplayTitle.";
+459        title4 "&Title1.";
+460
+461        ** justify contents to decimal places;
+462        proc report data = final headline split = "*"
+463        			style(report) = {width = 100%}
+464        			out = tfl.&__prog_name.;
+465                column  aesoc
+466                           aedecod
+467                           indent soc_pt_disp &byvar trt_99_npp;
+468
+469                ** order variables;
+470                define aesoc        / order order = data noprint;
+471                define aedecod      / order order = data noprint;
+472                define indent       / order order = data noprint;
+473                define &byvar       / display ''
+474                                        style(header) = {width = 8% just = l};
+475                define soc_pt_disp  / order order = data  "System Organ Class*    Preferred Term"
+476                                        style(header) = {width = 60% asis = on just = l};
+477                define trt_99_npp  / display "All Treatments*(N=&N_99)*n (%)"
+478                                        style(header) = {width = 30%} style(column) = {just = d};
+479                compute soc_pt_disp;
+480                    if indent = 'Y' then call define(_COL_, "style", "style=[leftmargin = 0.3in]");
+481                endcomp;
+482
+483                compute before aedecod;
+484                    line '';
+485                endcomp;
+486
+487                ** add footnotes;
+488                footnote1 justify = left "&Footer1.";
+489        		footnote2 justify = left "&Footer2.";
+490        		footnote3 justify = left "&Footer3.";
+491        		footnote4 justify = left "&Footer4.";
+492        		footnote5 justify = left "&Footer5.";
+493        run;
+NOTE: PROC REPORT data=WORK.FINAL
+
+NOTE: Character values have been converted to numeric values at the places given by: (Line):(Column).
+
+NOTE: There were 19 observations read from the data set WORK.FINAL.
+NOTE: The data set TFL.T_AE_REL has 25 observations and 7 variables.
+NOTE: PROC REPORT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+494
+495        ods pdf close;
+NOTE: ODS PDF: rendering images at 150 DPI.
+NOTE: ODS PDF: style declarations not applied: text-align: d.
+NOTE: ODS PDF: wrote report to /tmp/work/r_7d4ce5a1e00c46dbb48898bdd248a933/t_ae_rel.pdf.
+496
