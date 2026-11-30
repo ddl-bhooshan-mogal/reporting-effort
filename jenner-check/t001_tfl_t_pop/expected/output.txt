@@ -1,0 +1,40 @@
+                                         Domino Page ^{thispage} of ^{lastpage}
+                    Table 14.1.1                                                                    
+                    Summary of Populations                                                          
+                    Safety Population                                                               
+
+
+                                                                 Statisti  Placebo
+             Age Group                                           c          (N=10)
+             ----------------------------------------------------------------------------------------------
+
+             Less than 60 years old                              n (%)     0
+             60 years old <= age < 65 years old                  n (%)     1 (10.0)
+             65 years old <= age < 70 years old                  n (%)     2 (20.0)
+             70 years old <= age < 75 years old                  n (%)     1 (10.0)
+             75 years old <= age < 80 years old                  n (%)     2 (20.0)
+             80 years and older                                  n (%)     4 (40.0)
+
+Percentages use the arm total as denominator.                                   
+Source: ADSL                                                                    
+Program: t_pop.sas                                                              
+                                         Domino Page ^{thispage} of ^{lastpage}
+                    Table 14.1.1                                                                    
+                    Summary of Populations                                                          
+                    Safety Population                                                               
+
+
+                           Xanomeline Low Dose               Xanomeline High Dose
+                            (N=10)                            (N=10)
+                           ------------------------------------------------------------------
+
+                           2 (20.0)                          2 (20.0)
+                           1 (10.0)                          3 (30.0)
+                           3 (30.0)                          1 (10.0)
+                           0                                 1 (10.0)
+                           2 (20.0)                          2 (20.0)
+                           2 (20.0)                          1 (10.0)
+
+Percentages use the arm total as denominator.                                   
+Source: ADSL                                                                    
+Program: t_pop.sas                                                              

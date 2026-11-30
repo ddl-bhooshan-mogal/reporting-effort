@@ -1,0 +1,80 @@
+                                         Domino Page ^{thispage} of ^{lastpage}
+                    Table 14.3.2                                                                    
+                    Adverse Events by Relationship                                                  
+                    Safety Population                                                               
+
+
+System Organ Class
+    Preferred Term
+------------------------------------------------------------------------------------------------------------------------------------
+
+Subjects With At Least One TEAE
+
+
+
+Nervous System Disorders
+Dizziness
+
+
+
+Headache
+
+
+
+Any Event
+
+
+
+Skin Disorders
+Erythema
+
+
+
+Pruritus
+
+
+n = subjects, e = events                                                        
+Percent uses arm N.                                                             
+Related = possible, probable, definite.                                         
+Source: ADAE                                                                    
+Source: ADSL                                                                    
+                                         Domino Page ^{thispage} of ^{lastpage}
+                    Table 14.3.2                                                                    
+                    Adverse Events by Relationship                                                  
+                    Safety Population                                                               
+
+                                              All Treatments
+                                              (N=30)
+                                              n (%)
+                        ------------------------------------------------------------------------
+
+                        Total                 20 (66.7%)
+                        Related
+                        Not Related
+
+
+                        Total
+                        Related
+                        Not Related
+
+                        Total
+                        Related
+                        Not Related
+
+                        Total
+                        Related
+                        Not Related
+
+
+                        Total
+                        Related
+                        Not Related
+
+                        Total
+                        Related
+
+n = subjects, e = events                                                        
+Percent uses arm N.                                                             
+Related = possible, probable, definite.                                         
+Source: ADAE                                                                    
+Source: ADSL                                                                    

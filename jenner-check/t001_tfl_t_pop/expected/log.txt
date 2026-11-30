@@ -1,0 +1,509 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* stand-ins for the Domino environment normally set by domino.sas */
+5          %let __prog_name = t_pop;
+6          libname adam "%sysfunc(pathname(work))";
+NOTE: Library ADAM assigned path=/tmp/work/r_23e4fd85f5bd418bba3b00c3b14f64b3/work/073a894e-509d-46fd-a35e-82f0a2d07e9f.
+7          libname metadata "%sysfunc(pathname(work))";
+NOTE: Library METADATA assigned path=/tmp/work/r_23e4fd85f5bd418bba3b00c3b14f64b3/work/073a894e-509d-46fd-a35e-82f0a2d07e9f.
+8          libname tfl "%sysfunc(pathname(work))";
+NOTE: Library TFL assigned path=/tmp/work/r_23e4fd85f5bd418bba3b00c3b14f64b3/work/073a894e-509d-46fd-a35e-82f0a2d07e9f.
+9
+10         /* mock SDTM-derived ADSL with the columns t_pop.sas reads */
+11         data adam.adsl;
+12           length usubjid $8 actarm $30 sex $1;
+13           infile datalines dsd dlm=',';
+14           input actarm : $30. age sex $ usubjid $;
+15         datalines;
+46         ;
+47         run;
+NOTE: DATA ADAM.ADSL
+
+NOTE: Processing inline DATALINES (30 lines)
+
+NOTE: The data set ADAM.ADSL has 30 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+48
+49         /* mock metadata row for the display (normally imported from the metadata workbook) */
+50         data metadata.t_pop;
+51           length DisplayName DisplayTitle Title1 Footer1 Footer2 Footer3 $80;
+52           DisplayName="Table 14.1.1"; DisplayTitle="Summary of Populations";
+53           Title1="Safety Population"; Footer1="Percentages use the arm total as denominator.";
+54           Footer2="Source: ADSL"; Footer3="Program: t_pop.sas";
+55         run;
+NOTE: DATA METADATA.T_POP
+
+
+NOTE: The data set METADATA.T_POP has 1 observations and 6 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+56
+57         /* tfl_metadata macro, from share/macros/tfl_metadata.sas */
+58         %macro tfl_metadata();
+59         	data metadata;
+60         		set metadata.&__prog_name.;
+61         	run;
+62
+63         	** create macro variables for all variable names;
+64         	data _null_;
+65         		set metadata;
+66
+67         		* numeric variables;
+68         		array xxx{*} _numeric_;
+69         		do i =1 to dim(xxx);
+70         			call symput(vname(xxx[i]),xxx[i]);
+71         		end;
+72
+73         		* character variables;
+74         		array yyy{*} $ _character_;
+75         		do i =1 to dim(yyy);
+76         			call symput(vname(yyy[i]),yyy[i]);
+77         		end;
+78         	run;
+79         %mend;
+80
+81         /*****************************************************************************\
+82         *  ____                  _
+83         * |  _ \  ___  _ __ ___ (_)_ __   ___
+84         * | | | |/ _ \| '_ ` _ \| | '_ \ / _ \
+85         * | |_| | (_) | | | | | | | | | | (_) |
+86         * |____/ \___/|_| |_| |_|_|_| |_|\___/
+87         * ____________________________________________________________________________
+88         * Sponsor              : Domino
+89         * Study                : CDISC01
+90         * Program              : t_pop.sas
+91         * Purpose              : Create the Summary of Populations Table
+92         * ____________________________________________________________________________
+93         * DESCRIPTION
+94         *
+95         * Input files: ADaM.ADSL
+96         *
+97         * Output files: t_pop.pdf
+98         *				t_pop.sas7bdat
+99         *
+100        * Macros:       tfl_metadata.sas
+101        *
+102        * Assumptions:
+103        *
+104        * ____________________________________________________________________________
+105        * PROGRAM HISTORY
+106        *  10MAY2023  | Megan Harries  | Original
+107        * ----------------------------------------------------------------------------
+108        \*****************************************************************************/
+109
+110        *********;
+111        ** Setup environment including libraries for this reporting effort;
+112        ** (environment set up by autoexec.sas in place of domino.sas);
+113        *********;
+114
+115        ods path(prepend) work.templat(update);
+116
+117        *Set the template for the output;
+118        proc template;
+119          define style newstyle;
+120
+121          class Table  /
+122        			 Rules = Groups
+123                     Frame = void;
+124
+125          style header
+126               / just              = c
+127                 fontweight        = medium;
+128
+129          replace Body from Document /
+130            bottommargin = 1.54cm
+131            topmargin = 2.54cm
+132            rightmargin = 2.54cm
+133            leftmargin = 2.54cm;
+134
+135          replace fonts /
+136                   'TitleFont2' = ("Courier New",9pt)
+137                   'TitleFont' = ("Courier New",9pt/*,Bold*/)     /* titles */
+138                   'StrongFont' = ("Courier New",9pt/*,Bold*/)
+139                   'EmphasisFont' = ("Courier New",9pt,Italic)
+140                   'FixedEmphasisFont' = ("Courier New, Courier",9pt,Italic)
+141                   'FixedStrongFont' = ("Courier New, Courier",9pt/*,Bold*/)
+142                   'FixedHeadingFont' = ("Courier New, Courier",9pt/*,Bold*/)
+143                   'BatchFixedFont' = ("SAS Monospace, Courier New, Courier",9pt)
+144                   'FixedFont' = ("Courier New, Courier",9pt)
+145                   'headingEmphasisFont' = ("Courier New",9pt,Bold Italic)
+146                   'headingFont' = ("Courier New",9pt/*,Bold*/)   /* header block */
+147                   'docFont' = ("Courier New",9pt);           /* table cells */
+148
+149           replace color_list
+150                 "Colors used in the default style" /
+151                 'link' = blue
+152                 'bgH' = white     /* header background */
+153                 'fg' = black
+154                 'bg' = _undef_;
+155        end;
+156        run ;
+NOTE: STYLE 'newstyle' has been saved to: SASUSER.TEMPLAT
+157
+158        options orientation = landscape nonumber nodate nobyline;
+NOTE: Option ORIENTATION changed to LANDSCAPE.
+159
+160        ** adsl and include required variables for table;
+161        data adsl_all (rename = (actarm = trta));
+162        	length trtan agen sexn 8.;
+163        	set adam.adsl;
+164
+165        	if actarm = "Placebo" then trtan = 1;
+166        	else if actarm = "Xanomeline Low Dose" then trtan = 2;
+167        	else if actarm = "Xanomeline High Dose" then trtan = 3;
+168
+169        	if age < 60 then agen = 1;
+170        	else if 60 <= age < 65 then agen = 2;
+171        	else if 65 <= age < 70 then agen = 3;
+172        	else if 70 <= age < 75 then agen = 4;
+173        	else if 75 <= age < 80 then agen = 5;
+174        	else if 80 <= age then agen = 6;
+175
+176        	if sex = 'M' then sexn = 1;
+177        	if sex = 'F' then sexn = 2;
+178        run;
+NOTE: DATA WORK.ADSL_ALL
+
+
+NOTE: There were 30 observations read from the data set ADAM.ADSL.
+NOTE: The data set WORK.ADSL_ALL has 30 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+179
+180        ** observations in the population, and the parameters specified in SAP;
+181        data adsl (keep = usubjid trta trtan age agen sex sexn);
+182            set adsl_all(where = (trtan ne .));
+183        run;
+NOTE: DATA WORK.ADSL
+
+
+NOTE: There were 30 observations read from the data set WORK.ADSL_ALL.
+      WHERE trtan not = .;
+NOTE: The data set WORK.ADSL has 30 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+184
+185        ** create macro for counting number of placebo participants;
+186        proc sql noprint;
+187            select count(distinct usubjid)
+188            into :placebo_n
+189            from adsl(where = (trta = "Placebo"));
+190        quit;
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+191
+192        ** create macro for counting number of Xanomeline Low Dose participants;
+193        proc sql noprint;
+194            select count(distinct usubjid)
+195            into :low_dose_n
+196            from adsl(where = (trta = "Xanomeline Low Dose"));
+197        quit;
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+198
+199        ** create macro for counting number of Xanomeline High Dose participants;
+200        proc sql noprint;
+201            select count(distinct usubjid)
+202            into :high_dose_n
+203            from adsl(where = (trta = "Xanomeline High Dose"));
+204        quit;
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+205
+206        ** create macro for each variable results;
+207        ** calculate number of unique subjects with post-baseline results;
+208        proc sql;
+209            create table total_age as
+210            select trta, count(distinct usubjid) as count_age
+211            from adsl
+212            group by trta;
+213        quit;
+NOTE: PROC SQL 
+
+NOTE: Table WORK.TOTAL_AGE created.
+NOTE: PROC SQL statement used.
+214
+215        ** calculate number of unique subjects for each age group;
+216        %macro age_data(agen = );
+217        	data age&agen.;
+218        	    set adsl;
+219        	    where agen = &agen.;
+220        	run;
+221
+222        	proc sql;
+223        	    create table total_age&agen. as
+224        	    select trta, count(distinct usubjid) as n&agen.
+225        	    from age&agen.
+226        	    group by trta;
+227        	quit;
+228        %mend age_data;
+229
+230        %age_data(agen = 1);
+NOTE: DATA WORK.AGE1
+
+
+NOTE: There were 4 observations read from the data set WORK.ADSL.
+      WHERE agen=1;
+NOTE: The data set WORK.AGE1 has 4 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SQL 
+
+NOTE: Table WORK.TOTAL_AGE1 created.
+NOTE: PROC SQL statement used.
+231        %age_data(agen = 2);
+NOTE: DATA WORK.AGE2
+
+
+NOTE: There were 5 observations read from the data set WORK.ADSL.
+      WHERE agen=2;
+NOTE: The data set WORK.AGE2 has 5 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SQL 
+
+NOTE: Table WORK.TOTAL_AGE2 created.
+NOTE: PROC SQL statement used.
+232        %age_data(agen = 3);
+NOTE: DATA WORK.AGE3
+
+
+NOTE: There were 6 observations read from the data set WORK.ADSL.
+      WHERE agen=3;
+NOTE: The data set WORK.AGE3 has 6 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SQL 
+
+NOTE: Table WORK.TOTAL_AGE3 created.
+NOTE: PROC SQL statement used.
+233        %age_data(agen = 4);
+NOTE: DATA WORK.AGE4
+
+
+NOTE: There were 2 observations read from the data set WORK.ADSL.
+      WHERE agen=4;
+NOTE: The data set WORK.AGE4 has 2 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SQL 
+
+NOTE: Table WORK.TOTAL_AGE4 created.
+NOTE: PROC SQL statement used.
+234        %age_data(agen = 5);
+NOTE: DATA WORK.AGE5
+
+
+NOTE: There were 6 observations read from the data set WORK.ADSL.
+      WHERE agen=5;
+NOTE: The data set WORK.AGE5 has 6 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SQL 
+
+NOTE: Table WORK.TOTAL_AGE5 created.
+NOTE: PROC SQL statement used.
+235        %age_data(agen = 6);
+NOTE: DATA WORK.AGE6
+
+
+NOTE: There were 7 observations read from the data set WORK.ADSL.
+      WHERE agen=6;
+NOTE: The data set WORK.AGE6 has 7 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SQL 
+
+NOTE: Table WORK.TOTAL_AGE6 created.
+NOTE: PROC SQL statement used.
+236
+237        ** merge the counts and calculate percentages;
+238        data results;
+239            merge total_age total_age1 total_age2 total_age3 total_age4 total_age5 total_age6;
+240            by trta;
+241        	if n1 ne . then p1 = cats("(", put(100*n1/count_age, 6.1), ")");
+242        	if n2 ne . then p2 = cats("(", put(100*n2/count_age, 6.1), ")");
+243        	if n3 ne . then p3 = cats("(", put(100*n3/count_age, 6.1), ")");
+244        	if n4 ne . then p4 = cats("(", put(100*n4/count_age, 6.1), ")");
+245        	if n5 ne . then p5 = cats("(", put(100*n5/count_age, 6.1), ")");
+246        	if n6 ne . then p6 = cats("(", put(100*n6/count_age, 6.1), ")");
+247        run;
+NOTE: DATA WORK.RESULTS
+
+
+NOTE: There were 3 observations read from the data set WORK.TOTAL_AGE.
+NOTE: There were 2 observations read from the data set WORK.TOTAL_AGE1.
+NOTE: There were 3 observations read from the data set WORK.TOTAL_AGE2.
+NOTE: There were 3 observations read from the data set WORK.TOTAL_AGE3.
+NOTE: There were 2 observations read from the data set WORK.TOTAL_AGE4.
+NOTE: There were 3 observations read from the data set WORK.TOTAL_AGE5.
+NOTE: There were 3 observations read from the data set WORK.TOTAL_AGE6.
+NOTE: The data set WORK.RESULTS has 3 observations and 14 variables.
+NOTE: DATA elapsed:
+  wall  0.02 seconds
+  cpu   0.02 seconds
+248
+249        ** concatenate results for any parameter data;
+250        data results_c;
+251            length results1 results2 results3 results4 results5 results6 $32;
+252            set results;
+253
+254            ** convert post baseline count to character;
+255            count_age_c = "";
+256
+257            ** if 100% then no decimal places;
+258            if p1 = "(100.0)" then p1 = "(100)";
+259        	if p2 = "(100.0)" then p2 = "(100)";
+260            if p3 = "(100.0)" then p3 = "(100)";
+261        	if p4 = "(100.0)" then p4 = "(100)";
+262            if p5 = "(100.0)" then p5 = "(100)";
+263        	if p6 = "(100.0)" then p6 = "(100)";
+264
+265
+266            ** if 0% then only n = 0 is displayed, no event or percentage;
+267        	** concatenate n and p;
+268            if p1 = " " then results1 = "0";
+269                else results1 = catx(" ", put(n1, 8.), p1);
+270            if p2 = " " then results2 = "0";
+271                else results2 = catx(" ", put(n2, 8.), p2);
+272            if p3 = " " then results3 = "0";
+273                else results3 = catx(" ", put(n3, 8.), p3);
+274            if p4 = " " then results4 = "0";
+275                else results4 = catx(" ", put(n4, 8.), p4);
+276            if p5 = " " then results5 = "0";
+277                else results5 = catx(" ", put(n5, 8.), p5);
+278            if p6 = " " then results6 = "0";
+279                else results6 = catx(" ", put(n6, 8.), p6);
+280        run;
+NOTE: DATA WORK.RESULTS_C
+
+
+NOTE: There were 3 observations read from the data set WORK.RESULTS.
+NOTE: The data set WORK.RESULTS_C has 3 observations and 21 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+281
+282        ** transpose any results dataset;
+283        options validvarname=v7;
+NOTE: Option VALIDVARNAME changed to V7.
+284        proc transpose data = results_c out = results_t name = agegroup;
+285            id trta;
+286            var count_age_c results1 results2 results3 results4 results5 results6;
+287        run;
+NOTE: PROC TRANSPOSE data=WORK.RESULTS_C
+
+NOTE: The data set WORK.RESULTS_T has 7 observations and 4 variables.
+288
+289
+290        ** add parameter identifier and order variable;
+291        data order_results(rename = (Xanomeline_Low_Dose = Low_Dose Xanomeline_High_Dose = High_Dose));
+292        	length order1 8. ageresults $50 stat $8;
+293            set results_t;
+294        	if agegroup = "count_age_c" then do;
+295        		order1 = 1;
+296        		ageresults = "";
+297        		stat = "";
+298        	end;
+299        	else do;
+300        		order1 = input(substr(agegroup, 8), 8.)+1;
+301        		stat = "n (%)";
+302        	end;
+303
+304        	if agegroup = "results1" then ageresults = "Less than 60 years old";
+305        	else if agegroup = "results2" then ageresults = "60 years old <= age < 65 years old";
+306        	else if agegroup = "results3" then ageresults = "65 years old <= age < 70 years old";
+307        	else if agegroup = "results4" then ageresults = "70 years old <= age < 75 years old";
+308        	else if agegroup = "results5" then ageresults = "75 years old <= age < 80 years old";
+309        	else if agegroup = "results6" then ageresults = "80 years and older";
+310        run;
+NOTE: DATA WORK.ORDER_RESULTS
+
+
+NOTE: There were 7 observations read from the data set WORK.RESULTS_T.
+NOTE: The data set WORK.ORDER_RESULTS has 7 observations and 7 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+311
+312        *include metadata;
+313        %tfl_metadata;
+NOTE: DATA WORK.METADATA
+
+
+NOTE: There were 1 observations read from the data set METADATA.T_POP.
+NOTE: The data set WORK.METADATA has 1 observations and 6 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA _null_
+
+
+NOTE: There were 1 observations read from the data set WORK.METADATA.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+314
+315        ** create the table output;
+316
+317        ods pdf file = "t_pop.pdf"
+318        		style = newstyle;
+319
+320        ods noproctitle;
+321        ods escapechar = "^";
+322
+323        ** add titles to output;
+324        title1 justify = left "Domino" justify = right "Page ^{thispage} of ^{lastpage}";
+325        title2 "&DisplayName.";
+326        title3 "&DisplayTitle.";
+327        title4 "&Title1.";
+328
+329        ** justify contents to decimal places;
+330        proc report data = order_results headline split = "*" style(report) = {width = 100% cellpadding = 3} out = tfl.&__prog_name.;
+331                column  (order1 ageresults stat placebo low_dose high_dose);
+332
+333                ** order variables;
+334                define order1 / order noprint;
+335
+336                define ageresults / "*Age Group" style(column) = {just = l asis = on width = 30%} style(header) = {just = l asis = on};
+337                define stat / "*Statistic" style(column) = {just = l width = 10%};
+338                define placebo / "Placebo* (N=%cmpres(&placebo_n))" style(column) = {just = d width = 18%};
+339                define low_dose / "Xanomeline Low Dose* (N=%cmpres(&low_dose_n))" style(column) = {just = d width = 20%};
+340                define high_dose / "Xanomeline High Dose* (N=%cmpres(&high_dose_n))" style(column) = {just = d width = 20%};
+341
+342                ** add footnotes describing the critical codes;
+343                footnote1 justify = left "&Footer1.";
+344                footnote2 justify = left "&Footer2.";
+345                footnote3 justify = left "&Footer3.";
+346        run;
+NOTE: PROC REPORT data=WORK.ORDER_RESULTS
+
+
+NOTE: There were 7 observations read from the data set WORK.ORDER_RESULTS.
+NOTE: The data set TFL.T_POP has 7 observations and 7 variables.
+NOTE: PROC REPORT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+347
+348        ods pdf close;
+NOTE: ODS PDF: rendering images at 150 DPI.
+NOTE: ODS PDF: style declarations not applied: text-align: d.
+NOTE: ODS PDF: wrote report to /tmp/work/r_23e4fd85f5bd418bba3b00c3b14f64b3/t_pop.pdf.
+349
+350

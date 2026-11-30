@@ -1,0 +1,7 @@
+{
+  "bundle": "t003_tfl_t_ae_rel",
+  "source_file": "prod/tfl/t_ae_rel.sas",
+  "source_blob_sha": "79365df1d06c07b9739ce10ab3e6a2247151ddf3",
+  "source_commit": "effefe6b1b04b56fdb19a2981db4bc7d667733f2",
+  "notes": "Adverse events by relatedness: %ne_freq macro counting subjects and events, PROC RANK, PROC REPORT to ODS PDF; ADAE/ADSL mocked with 30 subjects. Edits: %include of domino.sas replaced by autoexec stand-ins; ods pdf path made relative."
+}
